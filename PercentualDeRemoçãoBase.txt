@@ -1,0 +1,38 @@
+def calcular_remocao():
+    print("--- Calculadora de Percentual de Remoção do Paracetamol ---")
+    
+    # 1. Entrada dos parâmetros da curva de calibração (y = ax + b)
+    print("\n> Insira os coeficientes da curva linear:")
+    a = float(input("Coeficiente angular (a / inclinação): "))
+    b = float(input("Coeficiente linear (b / intercepto): "))
+	
+	print(f"Sua equação da reta é:   y = {a:.4f}x + ({b:.4f})") 
+    print("-"*30)
+    
+    # 2. Entrada dos dados das amostras
+    print("\n> Insira os dados da amostra:")
+    c0 = float(input("Concentração inicial (C0): "))
+    area = float(input("Área do pico (HPLC) da amostra analisada (y): "))
+    
+    # 3. Cálculos
+    # Isolando x na equação: y = ax + b -> x = (y - b) / a
+    c = (area - b) / a
+    
+    # Razão C/C0
+    c_c0 = c / c0
+    
+    # Percentual de Remoção
+    remocao = (1 - c_c0) * 100
+    
+    # 4. Resultados
+    print("\n" + "="*30)
+    print("           RESULTADOS           ")
+    print("="*30)
+    print(f"Concentração encontrada (C): {c:.4f}")
+    print(f"Razão C/C0:                  {c_c0:.4f}")
+    print(f"Percentual de Remoção:       {remocao:.2f}%")
+    print("="*30)
+
+# Executar a função
+if __name__ == "__main__":
+    calcular_remocao()
