@@ -1,5 +1,5 @@
 def calcular_remocao():
-    print("--- Calculadora de Percentual de Remoção do Paracetamol ---")
+    print("--- Calculadora de Percentual de Remoção do Poluente-alvo ---")
     
     # 1. Entrada dos parâmetros da curva de calibração (y = ax + b)
     print("\n> Insira os coeficientes da curva linear:")
