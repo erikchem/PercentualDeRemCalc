@@ -23,7 +23,6 @@ def calcular_remocao():
     print(f"\nSua equação da reta configurada é: A = {a:.2f}C + ({b:.2f})")
     print("-" * 50)
     
-    
     while True:
         
     # Entrada dos dados das amostra no tempo inicial (ti)
@@ -59,7 +58,6 @@ def calcular_remocao():
         print("Verifique os valores da área inicial e da curva de calibração.")
         continue
 
- 
     # Razões
     c0_c0 = ci / ci
     c_c0 = cf / ci
