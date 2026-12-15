@@ -16,10 +16,10 @@ Onde:
 * **$C_i$**: Concentração do composto no tempo inicial ($t_i$)
 * **$C_f$**: Concentração do composto no tempo final ($t_f$)
 
-## 🎯 Aplicações
+## 🎯 Algumas aplicações
 
-• Ensaios de adsorção e fotocatálise.
+• Ensaios de adsorção e fotocatálise;
 
-• Monitoramento de eficiência em estações de tratamento de água e esgoto.
+• Monitoramento de eficiência em estações de tratamento de água e esgoto;
 
 • Análises laboratoriais de rotina e pesquisa acadêmica.
