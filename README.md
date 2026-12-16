@@ -1,4 +1,4 @@
-# Calculadora de Percentual De Remoção 🧪🌱
+# Calculadora de Percentual de Remoção 🧪🌱
 
 Ferramenta computacional para o cálculo da eficiência de remoção de poluentes e contaminantes, voltada para aplicações em Química Analítica, Química Ambiental e Tratamento de Efluentes.
 
