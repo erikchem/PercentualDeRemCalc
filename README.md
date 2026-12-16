@@ -13,8 +13,8 @@ O cálculo do percentual de remoção (**% R**) baseia-se na seguinte equação:
 **% R = [1 - Cf / Ci] × 100**
 
 Onde:
-* **$C_i$**: Concentração do composto no tempo inicial ($t_i$)
-* **$C_f$**: Concentração do composto no tempo final ($t_f$)
+* **Ci**: Concentração do composto no tempo inicial (ti)
+* **Cf**: Concentração do composto no tempo final (tf)
 
 ## 🎯 Algumas aplicações
 
