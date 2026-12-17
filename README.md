@@ -3,7 +3,7 @@
 <br><br>
 
 <div align="center">
-<img src="assets/Taris.png" width="180">
+<img src="assets/Taris.png" width="280">
 </div>
 
 <br><br>
