@@ -1,5 +1,11 @@
 # TARIS - Calculadora de Percentual de Remoção 🧪🌱
 
+<div align="center">
+
+<img src="assets/Taris.png" width="180">
+
+</div>
+
 Ferramenta computacional para o cálculo da eficiência de remoção de poluentes e contaminantes, voltada para aplicações em Química Analítica, Química Ambiental e Tratamento de Efluentes.
 
 ## 📋 Sobre o Projeto
@@ -10,7 +16,7 @@ Em estudos de cinética de degradação, adsorção ou remediação ambiental, a
 
 O cálculo do percentual de remoção (**% R**) baseia-se na seguinte equação:
 
-**% R = [1 - Cf / Ci] × 100**
+**% R = [Ci - Cf / Ci] × 100**
 
 Onde:
 * **Ci**: Concentração do composto no tempo inicial (ti)
