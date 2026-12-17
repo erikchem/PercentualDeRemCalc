@@ -1,0 +1,571 @@
+"""TARIS - Calculadora de Percentual de Remoção · Versão 1.4"""
+import csv
+import math
+import os
+import sys
+from datetime import datetime
+
+VERSAO = "1.4"
+LARGURA = 78  # largura única de todas as molduras (cabe no cmd padrão)
+
+VERDE, AMARELO, VERMELHO, CIANO = "92", "93", "91", "96"
+
+
+# ----------------------------------------------------------------------------
+# Aparência
+# ----------------------------------------------------------------------------
+def cor(texto, codigo):
+    return f"\033[{codigo}m{texto}\033[0m"
+
+
+def limpar_tela():
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def caixa(*linhas):
+    print(cor("╔" + "═" * (LARGURA - 2) + "╗", CIANO))
+    for linha in linhas:
+        print(cor("║", CIANO) + linha.center(LARGURA - 2) + cor("║", CIANO))
+    print(cor("╚" + "═" * (LARGURA - 2) + "╝", CIANO))
+
+
+def secao(titulo):
+    print("\n" + cor(f"── {titulo} ".ljust(LARGURA, "─"), CIANO))
+
+
+def erro(msg):
+    print(cor(f"  [ERRO] {msg}", VERMELHO))
+
+
+def aviso(msg):
+    print(cor(f"  [AVISO] {msg}", AMARELO))
+
+
+def pausar():
+    input("\n Pressione a tecla [ENTER] para voltar ao menu ")
+
+
+# ----------------------------------------------------------------------------
+# Entradas
+# ----------------------------------------------------------------------------
+def ler_numero_valido(mensagem):
+    """Aceita vírgula ou ponto e recusa texto, 'nan' e 'inf'."""
+    while True:
+        try:
+            valor = float(input(f"  {mensagem}: ").strip().replace(",", "."))
+        except ValueError:
+            erro("Digite apenas números.")
+            continue
+        if math.isfinite(valor):
+            return valor
+        erro("Digite um número finito.")
+
+
+def confirmar(pergunta):
+    while True:
+        resposta = input(f"  {pergunta} (S/N): ").strip().upper()
+        if resposta in ("S", "N"):
+            return resposta == "S"
+        erro("Responda com S ou N.")
+
+
+def ler_nome():
+    while True:
+        nome = input(" Nome da amostra: ").strip()
+        if nome:
+            return nome
+        erro("O nome não pode ficar vazio.")
+
+
+def ler_texto_opcional(mensagem):
+    """Texto livre. A tecla [ENTER] pula e devolve ''."""
+    return input(f"  {mensagem} (A tecla [ENTER] pula): ").strip()
+
+
+def ler_numero_opcional(mensagem, minimo=None, maximo=None,
+                        minimo_exclusivo=False):
+    """Número opcional. A tecla [ENTER] pula e devolve None."""
+    while True:
+        texto = input(f"  {mensagem} (A tecla [ENTER] pula): ").strip()
+        if not texto:
+            return None
+        try:
+            valor = float(texto.replace(",", "."))
+        except ValueError:
+            erro("Digite apenas números.")
+            continue
+        if not math.isfinite(valor):
+            erro("Digite um número finito.")
+        elif minimo is not None and valor < minimo:
+            erro(f"O valor deve ser maior ou igual a {minimo:g}.")
+        elif minimo_exclusivo and valor == minimo:
+            erro(f"O valor deve ser maior que {minimo:g}.")
+        elif maximo is not None and valor > maximo:
+            erro(f"O valor deve ser no máximo {maximo:g}.")
+        else:
+            return valor
+
+
+def ler_tempo(tempos_de_coleta):
+    """Retorna o tempo em minutos, ou None se o usuário só apertar a tecla [ENTER]."""
+    while True:
+        texto = input("  Tempo de reação em min (A tecla [ENTER] encerra): ").strip()
+        if not texto:
+            return None
+        try:
+            tempo = float(texto.replace(",", "."))
+        except ValueError:
+            erro("Digite apenas números.")
+            continue
+        if not math.isfinite(tempo) or tempo <= 0:
+            erro("O tempo deve ser maior que zero.")
+        elif tempo in tempos_de_coleta:
+            erro("Esse tempo já foi registrado.")
+        else:
+            return tempo
+
+
+def ler_parametros():
+    """Parâmetros experimentais do ensaio. Tudo é opcional, exceto a lâmpada."""
+    secao("PARÂMETROS EXPERIMENTAIS  (A tecla [ENTER] pula o que não se aplica)")
+    par = {}
+    par["material"] = ler_texto_opcional("Material usado")
+    par["tempo_total"] = ler_numero_opcional(
+        "Tempo total do experimento (min)", 0, minimo_exclusivo=True)
+    par["lampada"] = confirmar("Há lâmpada no experimento?")
+    par["tipo_lampada"] = (ler_texto_opcional("Tipo de lâmpada (ex.: UV-C 254 nm)")
+                           if par["lampada"] else "")
+    par["massa"] = ler_numero_opcional("Massa do material (g)", 0)
+    par["poluente"] = ler_texto_opcional("Nome do poluente-alvo")
+    par["conc_poluente"] = ler_numero_opcional(
+        "Concentração do poluente-alvo (mg/L)", 0, minimo_exclusivo=True)
+    par["volume"] = ler_numero_opcional(
+        "Volume de solução (mL)", 0, minimo_exclusivo=True)
+    par["agitacao"] = ler_texto_opcional("Tipo de agitação (ex.: magnética)")
+    par["ph"] = ler_numero_opcional("pH", 0, 14)
+    par["temperatura"] = ler_numero_opcional("Temperatura (°C)", 0, 100)
+    par["filtro"] = ler_texto_opcional("Filtro usado")
+    par["equipamento"] = ler_texto_opcional("Equipamento de análise")
+    return par
+
+
+# ----------------------------------------------------------------------------
+# Cálculos
+# ----------------------------------------------------------------------------
+def concentracao(area, a, b):
+    return (area - b) / a
+
+
+def equacao(a, b):
+    sinal = "+" if b >= 0 else "-"
+    return f"A = {a:.6g} · C {sinal} {abs(b):.6g}"
+
+
+def calcular_ponto(tempo, ci, cx, marcado):
+    """Monta o dicionário de uma coleta."""
+    return {
+        "tempo": tempo,
+        "cx": cx,
+        "razao": cx / ci,
+        "remocao": (1 - cx / ci) * 100,
+        "marcado": marcado,
+    }
+
+
+def ler_curva():
+    secao("CURVA DE CALIBRAÇÃO  (A = a · C + b)")
+    while True:
+        a = ler_numero_valido("Coeficiente angular (a / inclinação)")
+        if a == 0:
+            erro("O coeficiente angular não pode ser zero.")
+            continue
+        if a < 0:
+            aviso("Inclinação negativa é incomum em curvas de área de pico.")
+            if not confirmar("Manter este valor?"):
+                continue
+        break
+    b = ler_numero_valido("Coeficiente linear  (b / intercepto)")
+    return a, b
+
+
+def ler_inicial(a, b):
+    """Valida a área inicial antes de pedir a final."""
+    while True:
+        area = ler_numero_valido("Área do pico no tempo inicial (ti)")
+        if area <= 0:
+            erro("A área inicial deve ser maior que zero.")
+            continue
+        ci = concentracao(area, a, b)
+        if ci <= 0:
+            erro(f"Ci calculada = {ci:.4f} mg/L. Confira a área e a curva.")
+            continue
+        return ci
+
+
+def ler_final(a, b):
+    """Retorna (cx, abaixo_da_curva)."""
+    while True:
+        area = ler_numero_valido("Área do pico no tempo arbitrário   (tx)  [0 = sem pico]")
+        if area < 0:
+            erro("A área não pode ser negativa.")
+            continue
+        if area == 0:
+            aviso("Pico não detectado: Cx será registrado como 0 (*).")
+            if confirmar("Confirmar?"):
+                return 0.0, True
+            continue
+        cx = concentracao(area, a, b)
+        if cx < 0:
+            aviso(f"Área abaixo do intercepto (Cx calculada = {cx:.4f} mg/L).")
+            if confirmar("Registrar Cx = 0? (N para digitar novamente)"):
+                return 0.0, True
+            continue
+        return cx, False
+
+
+# ----------------------------------------------------------------------------
+# Formatação dos parâmetros (tela e CSV)
+# ----------------------------------------------------------------------------
+def num(valor):
+    """Número sem zeros inúteis: 10.0 -> '10', 7.25 -> '7.25'."""
+    return f"{valor:.10g}"
+
+
+def lista_parametros(par):
+    """Lista de (rótulo, valor) para exibir na tela."""
+    def v(valor, unidade=""):
+        if valor is None or valor == "":
+            return "—"
+        if isinstance(valor, float):
+            valor = num(valor)
+        return f"{valor} {unidade}".strip()
+
+    return [
+        ("Material", v(par["material"])),
+        ("Tempo total", v(par["tempo_total"], "min")),
+        ("Lâmpada", "Presente" if par["lampada"] else "Ausente"),
+        ("Tipo de lâmpada", v(par["tipo_lampada"])),
+        ("Massa do material", v(par["massa"], "g")),
+        ("Poluente-alvo", v(par["poluente"])),
+        ("Concentração do poluente-alvo", v(par["conc_poluente"], "mg/L")),
+        ("Volume de solução", v(par["volume"], "mL")),
+        ("Agitação", v(par["agitacao"])),
+        ("pH", v(par["ph"])),
+        ("Temperatura", v(par["temperatura"], "°C")),
+        ("Filtro", v(par["filtro"])),
+        ("Equipamento de análise", v(par["equipamento"])),
+    ]
+
+
+CABECALHO_PARAMETROS = [
+    "Material", "Tempo total (min)", "Lâmpada", "Tipo de lâmpada",
+    "Massa do material (g)", "Poluente-alvo", "Concentração do poluente-alvo (mg/L)",
+    "Volume de solução (mL)", "Agitação", "pH", "Temperatura (°C)", "Filtro", "Equipamento de análise",
+]
+
+
+def campos_csv(par):
+    """Valores dos parâmetros, na ordem do CABECALHO_PARAMETROS."""
+    def n(valor):
+        return "" if valor is None else num(valor).replace(".", ",")
+
+    return [
+        par["material"], n(par["tempo_total"]),
+        "Presente" if par["lampada"] else "Ausente", par["tipo_lampada"],
+        n(par["massa"]), par["poluente"], n(par["conc_poluente"]),
+        n(par["volume"]), par["agitacao"], n(par["ph"]), n(par["temperatura"]), 
+        n(par["filtro"]), n(par["equipamento"]),
+    ]
+
+
+# ----------------------------------------------------------------------------
+# Telas
+# ----------------------------------------------------------------------------
+def novo_ensaio(a, b, numero, anteriores=None):
+    """Uma amostra: uma concentração inicial (t0) e várias coletas no tempo.
+
+    `anteriores` são os parâmetros do ensaio anterior, para poder reutilizá-los.
+    """
+    secao(f"ENSAIO {numero}")
+    nome = ler_nome()
+    obs = input("Observação (A tecla [ENTER] pula): ").strip()
+
+    if anteriores and confirmar("Usar os mesmos parâmetros do ensaio anterior?"):
+        par = dict(anteriores)
+    else:
+        par = ler_parametros()
+
+    ci = ler_inicial(a, b)
+    print(cor(f"  Ci = {ci:.4f} mg/L", VERDE))
+
+    pontos = []
+    while True:
+        print()
+        tempo = ler_tempo([p["tempo"] for p in pontos])
+        if tempo is None:
+            if pontos:
+                break
+            erro("Registre ao menos uma coleta.")
+            continue
+        cx, marcado = ler_final(a, b)
+        ponto = calcular_ponto(tempo, ci, cx, marcado)
+        pontos.append(ponto)
+        print(cor(f"  Cx = {cx:.4f} mg/L   Remoção = {ponto['remocao']:.2f}%", VERDE))
+        if cx > ci:
+            aviso("Cx maior que Ci: remoção negativa. Confira a área.")
+
+    if par["tempo_total"] is not None and pontos:
+        if max(p["tempo"] for p in pontos) > par["tempo_total"]:
+            aviso("Há coleta com tempo maior que o tempo total informado.")
+
+    pontos.sort(key=lambda p: p["tempo"])
+    ensaio = {"numero": numero, "nome": nome, "obs": obs, "params": par,
+              "ci": ci, "pontos": pontos}
+    mostrar_ensaio(ensaio)
+    return ensaio
+
+
+def mostrar_parametros(par):
+    itens = lista_parametros(par)
+    metade = (len(itens) + 1) // 2
+    print("  Parâmetros experimentais:\n")
+    for i in range(metade):
+        esq = f"{itens[i][0]}: {itens[i][1]}"
+        j = i + metade
+        dir_ = f"{itens[j][0]}: {itens[j][1]}" if j < len(itens) else ""
+        print(f"    {esq:<36}{dir_}")
+
+
+def mostrar_ensaio(ensaio):
+    larguras = (12, 14, 12, 14)
+    titulos = ("t (min)", "C (mg/L)", "C/Ci", "Remoção (%)")
+
+    def borda(esq, meio, dir_):
+        print(esq + meio.join("─" * w for w in larguras) + dir_)
+
+    def linha(valores):
+        print("│" + "│".join(f"{v:^{w}}" for v, w in zip(valores, larguras)) + "│")
+
+    ci = ensaio["ci"]
+    print(f"\n  Ensaio {ensaio['numero']}: {ensaio['nome']}")
+    if ensaio["obs"]:
+        print(f"  Observação: {ensaio['obs']}")
+    mostrar_parametros(ensaio["params"])
+    print()
+    borda("┌", "┬", "┐")
+    linha(titulos)
+    borda("├", "┼", "┤")
+    linha((0, f"{ci:.4f}", f"{1:.4f}", f"{0:.2f}"))
+    for p in ensaio["pontos"]:
+        marca = "*" if p["marcado"] else ""
+        linha((f"{p['tempo']:g}", f"{p['cx']:.4f}{marca}",
+               f"{p['razao']:.4f}", f"{p['remocao']:.2f}"))
+    borda("└", "┴", "┘")
+    if any(p["marcado"] for p in ensaio["pontos"]):
+        print("  * Sem pico ou abaixo da curva: C considerada igual a zero.")
+
+
+def mostrar_resumo(historico, a, b):
+    secao("RESUMO DOS ENSAIOS")
+    if not historico:
+        aviso("Nenhum ensaio registrado com esta curva. Realize um e faça o registro.")
+        return
+    print(f"  Curva: {equacao(a, b)}")
+    for ensaio in historico:
+        mostrar_ensaio(ensaio)
+
+
+# ----------------------------------------------------------------------------
+# Exportação
+# ----------------------------------------------------------------------------
+def numero_br(valor, casas=4):
+    """Formata com vírgula decimal, como o Excel em português espera."""
+    return f"{valor:.{casas}f}".replace(".", ",")
+
+
+def exportar_csv(historico, a, b):
+    """Grava o CSV na pasta do programa. Retorna True se deu certo."""
+    if not historico:
+        aviso("Não há ensaios para exportar.")
+        return False
+
+    pasta = os.path.dirname(os.path.abspath(__file__))
+    nome = f"remocao_{datetime.now():%Y-%m-%d_%H-%M-%S}.csv"
+    caminho = os.path.join(pasta, nome)
+
+    try:
+        with open(caminho, "w", newline="", encoding="utf-8-sig") as arquivo:
+            escritor = csv.writer(arquivo, delimiter=";")
+            escritor.writerow(["Curva", equacao(a, b).replace(".", ",")])
+            escritor.writerow(["Ensaio", "Amostra", "t (min)", "C (mg/L)",
+                               "C/Ci", "Remoção (%)", "Observação"]
+                              + CABECALHO_PARAMETROS)
+            for e in historico:
+                extras = campos_csv(e["params"])
+                # A observação digitada fica só na linha do t0.
+                escritor.writerow([e["numero"], e["nome"], 0, numero_br(e["ci"]),
+                                   numero_br(1), numero_br(0, 2), e["obs"]]
+                                  + extras)
+                for p in e["pontos"]:
+                    obs = "C considerada zero" if p["marcado"] else ""
+                    escritor.writerow([
+                        e["numero"], e["nome"], f"{p['tempo']:g}".replace(".", ","),
+                        numero_br(p["cx"]), numero_br(p["razao"]),
+                        numero_br(p["remocao"], 2), obs] + extras)
+    except OSError as falha:
+        erro(f"Não foi possível salvar: {falha}")
+        return False
+
+    print(cor(f"  Arquivo salvo em: {caminho}", VERDE))
+    return True
+
+
+def apresentacao():
+       secao("TUTORIAL")
+       print("""
+  Este programa calcula o percentual de remoção de um composto, comparando 
+  a sua concentração no tempo inicial (ti) e no tempo arbitrário (tx) 
+  do experimento. Ele se baseia na Lei de Lambert-Beer que relaciona a
+  absorção de luz por uma substância com a concentração dessa substância
+  e o caminho que a luz percorre nela, dada por:
+
+                       A = ε · l · c
+
+    Onde:
+        
+        • A = Absorbância (adimensional);
+        • ε = Coeficiente de Absortividade Molar (L · mol⁻¹ · cm⁻¹);
+        • l = Caminho óptico (cm);
+        • c = Concentração (mol/L, mg/L, μg/L, ng/L, etc.).               
+   
+  Como funciona:
+
+    1. Você informa a curva de calibração do composto: 
+    
+                       A = a · C + b
+
+    Onde:
+        
+        • A = Área do pico (adimensional);
+        • C = Concentração (mol/L, mg/L, μg/L, ng/L, etc.);
+        • a = Coeficiente Angular da Curva Analítica;
+        • b = Coeficiente Linear da Curva Analítica.
+
+    2. Para cada amostra, informe o nome, a observação (se houver), os 
+       parâmetros experimentais (material, poluente-alvo, lâmpada, pH, etc.) 
+       e a área do pico inicial (ti).
+       Em seguida, informe o tempo (tx) e a área do pico de cada coleta.
+
+    3. O programa converte as áreas em concentrações: C = (A - b) / a.
+
+    4. E calcula a remoção com base na relação: 
+
+           Percentual de Remoção (%) = (1 - Cx / Ci) x 100.
+
+    5. Por fim, os dados são alocados numa tabela gerada pelo próprio programa 
+       que pode ser exportada em CSV e aberta em programas de planilhas 
+       eletrônicas como o Microsoft Excel e o LibreCalc para análise posterior.
+
+  IMPORTANTE: Use SEMPRE a mesma unidade e as mesmas condições de análise na 
+  curva e nas amostras para evitar possíveis erros de cálculo e bugs.
+""")
+
+
+# ----------------------------------------------------------------------------
+# Menu
+# ----------------------------------------------------------------------------
+def menu(a, b, total):
+    limpar_tela()
+    caixa("TARIS - Calculadora de Percentual de Remoção" f" · Versão {VERSAO}")
+    print(f"\n  Curva ativa : {equacao(a, b)}")
+    print(f"  Ensaios     : {total}\n")
+    print("  [1] Novo ensaio")
+    print("  [2] Ver resumo")
+    print("  [3] Trocar curva de calibração")
+    print("  [4] Sobre")
+    print("  [5] Exportar para o formato compatível com o Excel (Comma-Separated Values)")
+    print("  [0] Sair do programa\n")
+    return input("  Opção > ").strip()
+
+def calcular_remocao():
+    limpar_tela()
+    caixa("TARIS - Calculadora de Percentual de Remoção" f" · Versão {VERSAO}")
+    apresentacao()
+    a, b = ler_curva()
+    historico = []
+    salvo = True  # False quando há ensaios ainda não exportados
+
+    while True:
+        opcao = menu(a, b, len(historico))
+        if opcao == "1":
+            while True:
+                historico.append(novo_ensaio(a, b, len(historico) + 1))
+                salvo = False
+                print()
+                if not confirmar("Calcular outra amostra com esta curva?"):
+                    break
+        elif opcao == "2":
+            mostrar_resumo(historico, a, b)
+            pausar()
+        elif opcao == "3":
+            if historico:
+                aviso("Trocar a curva apaga todos os ensaios registrados.")
+                if not salvo:
+                    aviso("Há ensaios que ainda não foram exportados.")
+                if not confirmar("Continuar?"):
+                    continue
+            a, b = ler_curva()
+            historico = []
+            salvo = True
+        elif opcao == "4":
+            apresentacao()
+            caixa("TARIS - Calculadora de Percentual de Remoção",
+                  "Versão 1.4",
+                  "Autor: Erik Souza Pereira",
+                  "Auxílio de programação: Claude by Anthropic (Sonnet 5.5)",
+                  "Testadora: Débora Laíne de Siqueira")
+            
+            pausar()
+        elif opcao == "5":
+            if exportar_csv(historico, a, b):
+                salvo = True
+            pausar()
+        elif opcao == "0":
+            if not salvo:
+                aviso("Há ensaios que ainda não foram exportados. Eles serão perdidos ao sair.")
+            if confirmar("Deseja mesmo sair?"):
+                print("\n  Programa em desligamento, boa sorte nas análises!")
+                return
+        else:
+            erro("Opção inválida, digite novamente.")
+            pausar()
+
+
+if __name__ == "__main__":
+    if os.name == "nt":
+        os.system("")  # habilita as cores no cmd do Windows
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    try:
+        calcular_remocao()
+        input("\n Pressione a tecla [ENTER] para sair ")
+    except (KeyboardInterrupt, EOFError):
+        print("\n\n Sistema desligando...")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
