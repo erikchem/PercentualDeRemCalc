@@ -1,5 +1,7 @@
 # TARIS - Calculadora de Percentual de Remoção 🧪🌱
 
+<br><br>
+
 <div align="center">
 <img src="assets/Taris.png" width="180">
 </div>
