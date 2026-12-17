@@ -31,3 +31,5 @@ Onde:
 • Monitoramento de eficiência em estações de tratamento de água e esgoto;
 
 • Análises laboratoriais de rotina e pesquisa acadêmica.
+
+Nota sobre os elementos visuais: Os ícones e elementos gráficos utilizados no projeto Taris foram gerados com o auxílio de ferramentas de inteligência artificial (ChatGPT - ImageGen).
