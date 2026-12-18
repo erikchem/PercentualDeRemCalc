@@ -1,4 +1,4 @@
-# TARIS - Calculadora de Percentual de Remoção 🧪🌱
+# Taris - Calculadora de Percentual de Remoção 🧪🌱
 
 <br><br>
 
