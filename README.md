@@ -12,7 +12,7 @@ Ferramenta computacional para o cálculo da eficiência de remoção de poluente
 
 ## 📋 Sobre o Projeto
 
-Em estudos de cinética de degradação, adsorção ou remediação ambiental, avaliar a eficiência de um processo exige comparar a concentração de um analito antes e depois do tratamento. Este programa automatiza esse cálculo a partir das concentrações medidas no tempo inicial ($t_i$) e no tempo final ($t_f$).
+Em estudos de cinética de degradação, adsorção ou remediação ambiental, avaliar a eficiência de um processo exige comparar a concentração de um analito antes e depois do tratamento. Este programa automatiza esse cálculo a partir das concentrações medidas no tempo inicial (ti) e no tempo final (tf).
 
 ## 🧮 Relação Matemática Utilizada
 
